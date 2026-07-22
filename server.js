@@ -15,12 +15,15 @@ let waitingPlayer = null;
 const games = {};
 
 io.on('connection', (socket) => {
-    const anonymousName = `익명_${Math.floor(1000 + Math.random() * 9000)}`;
-    socket.username = anonymousName;
+    // 클라이언트가 입력한 닉네임 적용 (없으면 기본 익명)
+    const customUser = socket.handshake.query.customUsername;
+    socket.username = customUser || `익명_${Math.floor(1000 + Math.random() * 9000)}`;
+
+    console.log(`${socket.username} 접속됨`);
 
     if (waitingPlayer === null) {
         waitingPlayer = socket;
-        socket.emit('waiting', { message: '상대방을 기다리는 중입니다...', username: socket.username });
+        socket.emit('waiting', { username: socket.username });
     } else {
         const gameId = `game_${Date.now()}`;
         const player1 = waitingPlayer;

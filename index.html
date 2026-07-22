@@ -3,115 +3,212 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>온라인 체스 & 익명 채팅</title>
+    <title>온라인 체스 & 채팅</title>
+    
+    <!-- Chessboard.js CSS -->
     <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: sans-serif; background: #121212; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
-        .container { display: flex; flex-direction: row; gap: 20px; max-width: 850px; width: 100%; background: #1e1e1e; padding: 20px; border-radius: 10px; }
-        .chess-section { flex: 1; display: flex; flex-direction: column; align-items: center; }
-        #board { width: 100%; max-width: 380px; margin-top: 10px; }
-        .status { margin-bottom: 10px; font-weight: bold; color: #00e676; text-align: center; }
-        .chat-section { flex: 1; display: flex; flex-direction: column; height: 420px; background: #2a2a2a; border-radius: 8px; padding: 10px; }
-        .messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-        .msg { background: #3a3a3a; padding: 8px 10px; border-radius: 5px; font-size: 0.9rem; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #121212; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        /* 로그인 모달 패널 */
+        .login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 999; }
+        .login-box { background: #1e1e1e; padding: 30px; border-radius: 12px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        .login-box h2 { margin-bottom: 20px; color: #00e676; }
+        .login-box input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #333; border-radius: 6px; background: #2a2a2a; color: #fff; text-align: center; font-size: 1rem; }
+        .login-box button { width: 100%; padding: 12px; margin-bottom: 8px; border: none; border-radius: 6px; background: #00e676; color: #000; font-weight: bold; font-size: 1rem; cursor: pointer; }
+        .login-box button.anon-btn { background: #444; color: #fff; }
+        .login-box button:hover { opacity: 0.9; }
+
+        /* 메인 게임 레이아웃 */
+        .container { display: flex; flex-direction: row; gap: 20px; max-width: 880px; width: 100%; background: #1e1e1e; padding: 20px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        .chess-section { flex: 1.2; display: flex; flex-direction: column; align-items: center; }
+        #board { width: 100%; max-width: 420px; margin-top: 10px; }
+        .status { margin-bottom: 10px; font-weight: bold; color: #00e676; text-align: center; min-height: 24px; }
+        .user-info { font-size: 0.85rem; color: #aaa; margin-bottom: 5px; }
+
+        /* 채팅 구역 */
+        .chat-section { flex: 1; display: flex; flex-direction: column; height: 460px; background: #2a2a2a; border-radius: 8px; padding: 12px; }
+        .messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+        .msg { background: #3a3a3a; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; word-break: break-word; }
         .msg.sys { background: #4a3b00; color: #ffd54f; font-style: italic; }
         .msg .user { font-weight: bold; color: #80d8ff; margin-right: 5px; }
         .input-area { display: flex; gap: 8px; margin-top: 10px; }
-        .input-area input { flex: 1; padding: 10px; border: none; border-radius: 4px; background: #121212; color: #fff; }
-        .input-area button { padding: 10px 15px; border: none; background: #00e676; font-weight: bold; cursor: pointer; border-radius: 4px; }
-        @media (max-width: 768px) { .container { flex-direction: column; } .chat-section { height: 300px; } }
+        .input-area input { flex: 1; padding: 10px; border: none; border-radius: 4px; background: #121212; color: #fff; outline: none; }
+        .input-area button { padding: 10px 16px; border: none; background: #00e676; color: #000; font-weight: bold; border-radius: 4px; cursor: pointer; }
+
+        @media (max-width: 768px) { .container { flex-direction: column; } .chat-section { height: 320px; } }
     </style>
 </head>
 <body>
 
+<!-- 로그인 모달 -->
+<div class="login-overlay" id="login-modal">
+    <div class="login-box">
+        <h2>♟️ 체스 게임 입장</h2>
+        <input type="text" id="username-input" placeholder="사용할 닉네임 입력" maxlength="12">
+        <button id="login-btn">로그인 후 플레이</button>
+        <button class="anon-btn" id="anon-btn">익명 계정으로 빠르게 시작</button>
+    </div>
+</div>
+
 <div class="container">
+    <!-- 체스판 구역 -->
     <div class="chess-section">
-        <div class="status" id="status">상대방 대기 중...</div>
+        <div class="user-info" id="my-info">접속 대기 중...</div>
+        <div class="status" id="status">로그인이 필요합니다.</div>
         <div id="board"></div>
     </div>
+
+    <!-- 채팅 구역 -->
     <div class="chat-section">
         <div class="messages" id="messages"></div>
         <form class="input-area" id="chat-form">
-            <input type="text" id="chat-input" placeholder="메시지 입력..." autocomplete="off" disabled>
+            <input type="text" id="chat-input" placeholder="메시지를 입력하세요..." autocomplete="off" disabled>
             <button type="submit" id="send-btn" disabled>전송</button>
         </form>
     </div>
 </div>
 
+<!-- JS 라이브러리 -->
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
+
 <script>
-    const socket = io();
+    let socket = null;
     const game = new Chess();
     let board = null;
     let playerColor = null;
+    let myUsername = '';
 
     const $status = $('#status');
     const $messages = $('#messages');
 
+    // 1. 위키미디어 체스 기물 이미지 고화질 CDN
+    function pieceTheme(piece) {
+        const wikipediaPieces = {
+            'bB': 'https://upload.wikimedia.org/wikipedia/commons/b/b1/Chess_blt45.svg',
+            'bK': 'https://upload.wikimedia.org/wikipedia/commons/f/f0/Chess_kdt45.svg',
+            'bN': 'https://upload.wikimedia.org/wikipedia/commons/f/f1/Chess_ndt45.svg',
+            'bP': 'https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg',
+            'bQ': 'https://upload.wikimedia.org/wikipedia/commons/4/47/Chess_qdt45.svg',
+            'bR': 'https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg',
+            'wB': 'https://upload.wikimedia.org/wikipedia/commons/b/b1/Chess_blt45.svg'.replace('blt', 'wlt'),
+            'wK': 'https://upload.wikimedia.org/wikipedia/commons/4/42/Chess_klt45.svg',
+            'wN': 'https://upload.wikimedia.org/wikipedia/commons/7/70/Chess_nlt45.svg',
+            'wP': 'https://upload.wikimedia.org/wikipedia/commons/4/45/Chess_plt45.svg',
+            'wQ': 'https://upload.wikimedia.org/wikipedia/commons/1/15/Chess_qlt45.svg',
+            'wR': 'https://upload.wikimedia.org/wikipedia/commons/7/72/Chess_rlt45.svg'
+        };
+        return wikipediaPieces[piece];
+    }
+
+    // 2. 드래그 시작 제어
     function onDragStart(source, piece) {
         if (game.game_over() || !playerColor) return false;
+
+        // 내 기물이 아니거나 내 턴이 아니면 드래그 막기
         if ((playerColor === 'white' && piece.search(/^b/) !== -1) ||
             (playerColor === 'black' && piece.search(/^w/) !== -1) ||
             (game.turn() === 'w' && playerColor !== 'white') ||
-            (game.turn() === 'b' && playerColor !== 'black')) return false;
+            (game.turn() === 'b' && playerColor !== 'black')) {
+            return false;
+        }
     }
 
+    // 3. 기물 놓기 제어
     function onDrop(source, target) {
-        const move = game.move({ from: source, to: target, promotion: 'q' });
-        if (move === null) return 'snapback';
+        const move = game.move({
+            from: source,
+            to: target,
+            promotion: 'q'
+        });
+
+        if (move === null) return 'snapback'; // 유효하지 않은 이동시 원위치
+
         socket.emit('move', { source, target, promotion: 'q' });
         updateStatus();
     }
 
     function updateStatus() {
-        let text = game.turn() === 'w' ? '백(White) 턴' : '흑(Black) 턴';
-        if (game.in_checkmate()) text = '체크메이트! 게임 종료';
-        else if (game.in_draw()) text = '무승부!';
+        let text = game.turn() === 'w' ? '백(White) 턴입니다.' : '흑(Black) 턴입니다.';
+        if (game.in_checkmate()) text = '체크메이트! 게임이 종료되었습니다.';
+        else if (game.in_draw()) text = '무승부로 끝났습니다.';
         else if (game.in_check()) text += ' (체크!)';
         $status.text(text);
     }
 
+    // 초기 빈 체스판 생성
     board = Chessboard('board', {
         draggable: true,
         position: 'start',
+        pieceTheme: pieceTheme,
         onDragStart: onDragStart,
         onDrop: onDrop,
         onSnapEnd: () => board.position(game.fen())
     });
 
-    socket.on('waiting', (data) => $status.text(data.message));
+    // 4. 로그인 및 소켓 연결 함수
+    function connectSocket(username) {
+        myUsername = username;
+        $('#login-modal').hide();
+        $('#my-info').text(`내 계정: ${myUsername}`);
 
-    socket.on('gameStart', (data) => {
-        playerColor = data.color;
-        $status.text(`게임 시작! 내 진영: ${playerColor === 'white' ? '백' : '흑'} (상대: ${data.opponent})`);
-        board.orientation(playerColor);
-        board.start();
-        game.reset();
-        $('#chat-input, #send-btn').prop('disabled', false);
+        // 소켓 접속
+        socket = io({
+            query: { customUsername: myUsername }
+        });
+
+        // 소켓 이벤트 수신
+        socket.on('waiting', (data) => {
+            $status.text('상대방을 기다리는 중입니다...');
+        });
+
+        socket.on('gameStart', (data) => {
+            playerColor = data.color;
+            $status.text(`게임 시작! 내 진영: ${playerColor === 'white' ? '백' : '흑'} (상대: ${data.opponent})`);
+            board.orientation(playerColor);
+            board.start();
+            game.reset();
+
+            $('#chat-input, #send-btn').prop('disabled', false);
+        });
+
+        socket.on('move', (moveData) => {
+            game.move({ from: moveData.source, to: moveData.target, promotion: moveData.promotion });
+            board.position(game.fen());
+            updateStatus();
+        });
+
+        socket.on('chatMessage', (data) => {
+            const isSys = data.user === '시스템';
+            const $el = $('<div>').addClass('msg').addClass(isSys ? 'sys' : '');
+            if (!isSys) $el.append($('<span>').addClass('user').text(`${data.user}:`));
+            $el.append($('<span>').text(` ${data.text}`));
+            $messages.append($el).scrollTop($messages[0].scrollHeight);
+        });
+    }
+
+    // 로그인 버튼 이벤트
+    $('#login-btn').on('click', () => {
+        const val = $('#username-input').val().trim();
+        if (val) connectSocket(val);
+        else alert('닉네임을 입력해주세요!');
     });
 
-    socket.on('move', (moveData) => {
-        game.move({ from: moveData.source, to: moveData.target, promotion: moveData.promotion });
-        board.position(game.fen());
-        updateStatus();
+    $('#anon-btn').on('click', () => {
+        const randomAnon = `익명_${Math.floor(1000 + Math.random() * 9000)}`;
+        connectSocket(randomAnon);
     });
 
-    socket.on('chatMessage', (data) => {
-        const isSys = data.user === '시스템';
-        const $el = $('<div>').addClass('msg').addClass(isSys ? 'sys' : '');
-        if (!isSys) $el.append($('<span>').addClass('user').text(`${data.user}:`));
-        $el.append($('<span>').text(` ${data.text}`));
-        $messages.append($el).scrollTop($messages[0].scrollHeight);
-    });
-
+    // 채팅 전송
     $('#chat-form').on('submit', (e) => {
         e.preventDefault();
         const text = $('#chat-input').val().trim();
-        if (text) {
+        if (text && socket) {
             socket.emit('chatMessage', text);
             $('#chat-input').val('');
         }
